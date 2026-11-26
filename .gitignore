@@ -17,3 +17,7 @@ docs/codex_*
 docs/fase*_entregada.txt
 docs/enunciado.txt
 .DS_Store
+# Documentos del curso y entregables
+*.pdf
+*.docx
+docs/lineamientos.txt

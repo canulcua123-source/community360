@@ -4,12 +4,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"time"
@@ -24,20 +26,21 @@ import (
 func main() {
 	u := flag.String("usuario", "", "3 a 32: minúsculas, números, . _ -")
 	rol := flag.String("rol", "analista", "analista u operador")
+	entrada := flag.Bool("password-stdin", false, "leer la contraseña de la entrada estándar (no queda en el historial)")
 	gen := flag.String("generar", "", "crear contraseña aleatoria y guardarla en este archivo (solo lectura para ti)")
 	flag.Parse()
-	if err := correr(*u, *rol, *gen); err != nil {
+	if err := correr(*u, *rol, *gen, *entrada); err != nil {
 		fmt.Fprintln(os.Stderr, "ERROR:", err)
 		os.Exit(1)
 	}
 }
 
-func correr(u, rol, gen string) error {
+func correr(u, rol, gen string, entrada bool) error {
 	if !regexp.MustCompile(`^[a-z0-9._-]{3,32}$`).MatchString(u) || (rol != "analista" && rol != "operador") {
 		return errors.New("usuario o rol inválido")
 	}
 	entorno.Cargar(".env")
-	a, err := clave(gen != "")
+	a, err := clave(gen != "", entrada)
 	if err != nil {
 		return err
 	}
@@ -71,7 +74,18 @@ func correr(u, rol, gen string) error {
 	return nil
 }
 
-func clave(generar bool) ([]byte, error) {
+func clave(generar, entrada bool) ([]byte, error) {
+	if entrada {
+		b, err := io.ReadAll(io.LimitReader(os.Stdin, auth.MaxPassword+2))
+		if err != nil {
+			return nil, err
+		}
+		b = bytes.TrimRight(b, "\r\n")
+		if utf8.RuneCount(b) < auth.MinPassword || len(b) > auth.MaxPassword {
+			return nil, fmt.Errorf("usa de %d a %d caracteres", auth.MinPassword, auth.MaxPassword)
+		}
+		return b, nil
+	}
 	if generar {
 		b := make([]byte, 15)
 		if _, err := rand.Read(b); err != nil {
