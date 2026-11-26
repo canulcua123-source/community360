@@ -1,0 +1,19 @@
+# Secretos
+.env
+credenciales_dashboard.txt
+# Binarios y dependencias
+/bin/
+/etl
+web/node_modules/
+web/dist/
+# Datos de personas: nunca al repositorio
+data/raw/
+data/clean/
+data/rejected/
+data/bitacora/
+evidencias/
+# Registros de trabajo y textos de entregas
+docs/codex_*
+docs/fase*_entregada.txt
+docs/enunciado.txt
+.DS_Store

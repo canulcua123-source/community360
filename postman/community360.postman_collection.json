@@ -1,0 +1,1059 @@
+{
+  "info": {
+    "name": "Community 360 · API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Configure usuario y password con una cuenta de operador en un entorno local. Ejecute las carpetas en orden. La secuencia crea y elimina su propia interacción. La selección automática requiere al menos un usuario próximo a inactivo."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3360/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "usuario",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "idCreado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "etag",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idUsuario",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Abrir sesión de navegador",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\": {{usuarioJSON}}, \"password\": {{passwordJSON}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const key of [\"usuario\",\"password\"]) pm.variables.set(key+\"JSON\", JSON.stringify(pm.variables.get(key)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.usuario).to.be.a(\"string\");",
+                  "pm.expect(d.rol).to.be.oneOf([\"analista\",\"operador\"]);",
+                  "pm.expect(d).to.have.property(\"expira_en\");",
+                  "pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.match(/HttpOnly/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false
+          }
+        },
+        {
+          "name": "Consultar sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.usuario).to.be.a(\"string\");",
+                  "pm.expect(d.rol).to.be.oneOf([\"analista\",\"operador\"]);",
+                  "pm.expect(d).to.have.property(\"expira_en\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false
+          }
+        },
+        {
+          "name": "Cerrar sesión",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "pm.expect(pm.response.text()).to.equal(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false
+          }
+        },
+        {
+          "name": "Obtener Bearer de operador",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\": {{usuarioJSON}}, \"password\": {{passwordJSON}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const key of [\"usuario\",\"password\"]) pm.variables.set(key+\"JSON\", JSON.stringify(pm.variables.get(key)));",
+                  "pm.collectionVariables.unset(\"token\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.tipo).to.equal(\"Bearer\");",
+                  "pm.expect(d.rol).to.equal(\"operador\");",
+                  "pm.expect(d).to.have.property(\"expira_en\");",
+                  "pm.expect(d.token).to.be.a(\"string\").and.not.empty;",
+                  "pm.collectionVariables.set(\"token\", d.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interacciones",
+      "item": [
+        {
+          "name": "Seleccionar usuario del padrón",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/proximos-inactivos?limit=1"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"idUsuario\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "pm.expect(d).to.be.an(\"array\").and.not.empty;",
+                  "pm.expect(d[0].id_usuario).to.be.a(\"string\");",
+                  "pm.collectionVariables.set(\"idUsuario\",d[0].id_usuario);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Crear interacción",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_usuario\": \"{{idUsuario}}\",\n  \"fecha_hora\": \"{{$isoTimestamp}}\",\n  \"plataforma\": \"Discord\",\n  \"tipo_interaccion\": \"mensaje\",\n  \"tema\": \"Arte digital\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"idCreado\");",
+                  "pm.collectionVariables.unset(\"etag\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const loc=pm.response.headers.get(\"Location\");",
+                  "pm.expect(loc).to.match(/\\/interacciones\\/[^/?#]+$/);",
+                  "pm.collectionVariables.set(\"idCreado\",loc.split(\"/\").pop());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Leer interacción y ETag",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/interacciones/{{idCreado}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.id_interaccion).to.equal(decodeURIComponent(pm.collectionVariables.get(\"idCreado\")));",
+                  "const tag=pm.response.headers.get(\"ETag\");",
+                  "pm.expect(tag).to.be.a(\"string\").and.not.empty;",
+                  "pm.collectionVariables.set(\"etag\",tag);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Modificar tema",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones/{{idCreado}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tema\": \"Ilustración\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tag=pm.collectionVariables.get(\"etag\");",
+                  "if(tag) pm.request.headers.upsert({key:\"If-Match\",value:tag});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.id_interaccion).to.equal(decodeURIComponent(pm.collectionVariables.get(\"idCreado\")));",
+                  "pm.expect(d.tema).to.equal(\"Ilustración\");",
+                  "pm.collectionVariables.set(\"etag\",pm.response.headers.get(\"ETag\") || \"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Reemplazar interacción",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones/{{idCreado}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_usuario\": \"{{idUsuario}}\",\n  \"fecha_hora\": \"{{$isoTimestamp}}\",\n  \"plataforma\": \"Discord\",\n  \"tipo_interaccion\": \"comentario\",\n  \"tema\": \"Arte digital\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tag=pm.collectionVariables.get(\"etag\");",
+                  "if(tag) pm.request.headers.upsert({key:\"If-Match\",value:tag});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.id_interaccion).to.equal(decodeURIComponent(pm.collectionVariables.get(\"idCreado\")));",
+                  "pm.expect(d.tipo_interaccion).to.equal(\"comentario\");",
+                  "pm.collectionVariables.set(\"etag\",pm.response.headers.get(\"ETag\") || \"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Eliminar interacción creada",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/interacciones/{{idCreado}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tag=pm.collectionVariables.get(\"etag\");",
+                  "if(tag) pm.request.headers.upsert({key:\"If-Match\",value:tag});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "pm.expect(pm.response.text()).to.equal(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Confirmar eliminación",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/interacciones/{{idCreado}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.request_id).to.be.a(\"string\");",
+                  "pm.expect(d.error.codigo).to.be.a(\"string\");",
+                  "pm.expect(d.error.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Errores",
+      "item": [
+        {
+          "name": "Sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/resumen",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.request_id).to.be.a(\"string\");",
+                  "pm.expect(d.error.codigo).to.be.a(\"string\");",
+                  "pm.expect(d.error.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Campo extra",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_usuario\": \"{{idUsuario}}\",\n  \"fecha_hora\": \"{{$isoTimestamp}}\",\n  \"plataforma\": \"Discord\",\n  \"tipo_interaccion\": \"mensaje\",\n  \"tema\": \"Arte digital\",\n  \"campo_extra\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.request_id).to.be.a(\"string\");",
+                  "pm.expect(d.error.codigo).to.be.a(\"string\");",
+                  "pm.expect(d.error.mensaje).to.be.a(\"string\");",
+                  "pm.expect(d.error.campos).to.have.property(\"campo_extra\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Usuario inexistente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_usuario\": \"U999999\",\n  \"fecha_hora\": \"{{$isoTimestamp}}\",\n  \"plataforma\": \"Discord\",\n  \"tipo_interaccion\": \"mensaje\",\n  \"tema\": \"Arte digital\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.request_id).to.be.a(\"string\");",
+                  "pm.expect(d.error.codigo).to.be.a(\"string\");",
+                  "pm.expect(d.error.mensaje).to.be.a(\"string\");",
+                  "pm.expect(d.error.campos.id_usuario).to.match(/no existe/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Tipo de contenido incorrecto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_usuario\": \"{{idUsuario}}\",\n  \"fecha_hora\": \"{{$isoTimestamp}}\",\n  \"plataforma\": \"Discord\",\n  \"tipo_interaccion\": \"mensaje\",\n  \"tema\": \"Arte digital\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.request_id).to.be.a(\"string\");",
+                  "pm.expect(d.error.codigo).to.be.a(\"string\");",
+                  "pm.expect(d.error.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Abrir sesión de solo lectura",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\": {{usuarioJSON}}, \"password\": {{passwordJSON}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const key of [\"usuario\",\"password\"]) pm.variables.set(key+\"JSON\", JSON.stringify(pm.variables.get(key)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.usuario).to.be.a(\"string\");",
+                  "pm.expect(d.rol).to.be.oneOf([\"analista\",\"operador\"]);",
+                  "pm.expect(d).to.have.property(\"expira_en\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false
+          }
+        },
+        {
+          "name": "Sin permiso de escritura con cookie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interacciones",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_usuario\": \"{{idUsuario}}\",\n  \"fecha_hora\": \"{{$isoTimestamp}}\",\n  \"plataforma\": \"Discord\",\n  \"tipo_interaccion\": \"mensaje\",\n  \"tema\": \"Arte digital\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const d=pm.response.json();",
+                  "pm.expect(d.request_id).to.be.a(\"string\");",
+                  "pm.expect(d.error.codigo).to.be.a(\"string\");",
+                  "pm.expect(d.error.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false
+          }
+        },
+        {
+          "name": "Cerrar sesión de solo lectura",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "pm.expect(pm.response.text()).to.equal(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Estadísticas",
+      "item": [
+        {
+          "name": "Resumen del padrón",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/resumen"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "for(const k of [\"total\",\"activos\",\"en_riesgo\",\"inactivos\",\"tasa_riesgo\",\"tasa_inactividad\",\"con_consentimiento\",\"sin_consentimiento\",\"tasa_consentimiento\",\"artistas\",\"sentimiento_promedio\",\"mensajes_30d\",\"estatus_incongruentes\"]) pm.expect(d).to.have.property(k);",
+                  "for(const k of [\"mediana\",\"media\",\"p95\",\"total\"]) pm.expect(d.mensajes_30d).to.have.property(k);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Dimensión · plataforma",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/dimension/plataforma"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "pm.expect(d).to.be.an(\"array\");",
+                  "for(const row of d) { for(const k of [\"etiqueta\",\"total\",\"activo\",\"en_riesgo\",\"inactivo\",\"tasa_riesgo\"]) pm.expect(row).to.have.property(k); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Dimensión · interes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/dimension/interes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "pm.expect(d).to.be.an(\"array\");",
+                  "for(const row of d) { for(const k of [\"etiqueta\",\"total\",\"activo\",\"en_riesgo\",\"inactivo\",\"tasa_riesgo\"]) pm.expect(row).to.have.property(k); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Dimensión · edad",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/dimension/edad"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "pm.expect(d).to.be.an(\"array\");",
+                  "for(const row of d) { for(const k of [\"etiqueta\",\"total\",\"activo\",\"en_riesgo\",\"inactivo\",\"tasa_riesgo\"]) pm.expect(row).to.have.property(k); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Altas mensuales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/altas-mensuales"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "pm.expect(d).to.be.an(\"array\");",
+                  "for(const row of d) { for(const k of [\"mes\",\"total\",\"parcial\"]) pm.expect(row).to.have.property(k); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Matriz de riesgo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/riesgo-matriz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "for(const k of [\"filas\",\"columnas\",\"celdas\",\"n_minimo\"]) pm.expect(d).to.have.property(k);",
+                  "pm.expect(d.n_minimo).to.equal(10);",
+                  "for(const c of d.celdas){ if(c.n<10) pm.expect(c.tasa).to.equal(null); else pm.expect(c.tasa).to.be.within(0,1); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Geografía",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/geo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "for(const k of [\"ciudades\",\"ubicados\",\"sin_coordenadas\",\"sin_consentimiento\",\"suprimidos\",\"k\"]) pm.expect(d).to.have.property(k);",
+                  "for(const c of d.ciudades){ for(const k of [\"pais\",\"estado\",\"ciudad\",\"latitud\",\"longitud\",\"total\"]) pm.expect(c).to.have.property(k);; pm.expect(c.total).to.be.at.least(d.k); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Próximos a inactivo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/proximos-inactivos?limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "pm.expect(d).to.be.an(\"array\");",
+                  "for(const row of d) { for(const k of [\"id_usuario\",\"plataforma\",\"interes\",\"dias\",\"dias_restantes\"]) pm.expect(row).to.have.property(k); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Calidad del lote",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/calidad"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "for(const k of [\"lote\",\"usuarios\",\"interacciones_recibidas\",\"aceptadas\",\"cuarentena\",\"tasa_cuarentena\",\"motivos\"]) pm.expect(d).to.have.property(k);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Indicadores de interacciones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/estadisticas/interacciones"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Forma de la respuesta\", () => {",
+                  "const e=pm.response.json(), d=e.data;",
+                  "pm.expect(e.meta.fuente).to.equal(\"capella\");",
+                  "for(const k of [\"generado_en\",\"fecha_referencia\",\"ms\"]) pm.expect(e.meta).to.have.property(k);",
+                  "for(const k of [\"total\",\"participantes\",\"interacciones_por_participante\",\"cobertura_padron\",\"n_sentimiento\",\"sentimiento_promedio\",\"sentimiento\",\"por_tipo\",\"por_plataforma\",\"por_tema\",\"etiquetas\",\"heatmap\",\"serie\",\"por_estatus\",\"ultimas\",\"primera\",\"ultima\",\"zona\"]) pm.expect(d).to.have.property(k);",
+                  "pm.expect(d.heatmap).to.have.lengthOf(168);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    }
+  ]
+}
