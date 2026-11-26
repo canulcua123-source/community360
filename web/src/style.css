@@ -82,3 +82,4 @@ nav a .icon{color:var(--muted)}nav a[aria-current] .icon{color:var(--good)}nav a
 @media(max-width:480px){.stats>div{padding:0 12px}.stats dd{font-size:1.55rem}.accordion dt small{display:block;margin:0}.split ul{flex-direction:column}}
 .synced{display:flex;align-items:center;gap:.5rem;color:var(--muted);font-size:.86rem;margin:0 0 12px}.synced .icon{color:var(--good)}
 .empty{display:flex;align-items:center;gap:.8rem;padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}.empty .icon{width:22px;height:22px;color:var(--good)}.empty b{color:var(--text)}
+td code{white-space:nowrap;overflow-wrap:normal;word-break:normal}
