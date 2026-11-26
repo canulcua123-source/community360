@@ -1,0 +1,12 @@
+.env
+credenciales_dashboard.txt
+data/
+evidencias/
+docs/
+bin/
+web/node_modules/
+web/dist/
+**/*_test.go
+internal/etl/testdata/
+postman/
+.git/

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -28,24 +29,43 @@ func main() {
 }
 
 func correr(log *slog.Logger) error {
-	dir := entorno.Valor("API_DIR", "127.0.0.1:3360")
 	cert, llave := os.Getenv("TLS_CERT"), os.Getenv("TLS_KEY")
 	tls := cert != "" && llave != ""
+	// En Render (o con API_PROXY=1) el balanceador termina HTTPS y reenvía por HTTP al puerto $PORT.
+	proxy := os.Getenv("RENDER") == "true" || os.Getenv("API_PROXY") == "1"
+	dir := entorno.Valor("API_DIR", "127.0.0.1:3360")
+	if proxy {
+		dir = "0.0.0.0:" + entorno.Valor("PORT", "10000")
+	}
 	host, puerto, err := net.SplitHostPort(dir)
 	if err != nil {
 		return err
 	}
-	if i := net.ParseIP(host); !tls && (i == nil || !i.IsLoopback()) {
-		return errors.New("sin TLS la API solo escucha en loopback (127.0.0.1)")
+	if i := net.ParseIP(host); !tls && !proxy && (i == nil || !i.IsLoopback()) {
+		return errors.New("sin TLS la API solo escucha en loopback (127.0.0.1); detrás de un proxy HTTPS usa API_PROXY=1")
 	}
 	esq := "http"
-	if tls {
+	if tls || proxy {
 		esq = "https"
 	}
-	hosts := lista("API_HOSTS", "localhost:"+puerto+",127.0.0.1:"+puerto)
+	defHosts := "localhost:" + puerto + ",127.0.0.1:" + puerto
+	if proxy {
+		defHosts = os.Getenv("RENDER_EXTERNAL_HOSTNAME")
+	}
+	hosts := lista("API_HOSTS", defHosts)
+	if len(hosts) == 0 {
+		return errors.New("define API_HOSTS con el dominio público")
+	}
 	origenes := lista("API_ORIGENES", "")
 	for _, h := range hosts {
 		origenes = append(origenes, esq+"://"+h)
+	}
+	saltos := 0
+	if proxy {
+		saltos, err = strconv.Atoi(entorno.Valor("API_XFF_SALTOS", "1"))
+		if err != nil || saltos < 0 || saltos > 5 {
+			return errors.New("API_XFF_SALTOS debe ser un entero de 0 a 5")
+		}
 	}
 	cfg, err := capella.ConfigDesdeEntorno()
 	if err != nil {
@@ -61,7 +81,7 @@ func correr(log *slog.Logger) error {
 		log.Warn("sin frontend compilado; solo API", "carpeta", web)
 		web = ""
 	}
-	s, err := api.Nuevo(cl, api.Config{TLS: tls, Hosts: hosts, Origenes: origenes, Web: web}, log)
+	s, err := api.Nuevo(cl, api.Config{TLS: tls || proxy, SaltosIP: saltos, Hosts: hosts, Origenes: origenes, Web: web}, log)
 	if err != nil {
 		return err
 	}
@@ -81,7 +101,7 @@ func correr(log *slog.Logger) error {
 			errc <- srv.ListenAndServe()
 		}
 	}()
-	log.Info("listo", "url", esq+"://localhost:"+puerto, "tls", tls)
+	log.Info("listo", "url", esq+"://"+hosts[0], "escucha", dir, "proxy", proxy)
 	select {
 	case err := <-errc:
 		return err

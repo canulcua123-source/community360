@@ -38,7 +38,8 @@ type Repo interface {
 }
 
 type Config struct {
-	TLS      bool
+	TLS      bool     // HTTPS, propio o del proxy de la plataforma: cookies Secure y HSTS
+	SaltosIP int      // >0: la IP del cliente es la entrada N, contando desde la derecha, de X-Forwarded-For
 	Hosts    []string // valores de Host aceptados (evita DNS rebinding)
 	Origenes []string // orígenes aceptados para WebSocket y CSRF
 	Web      string   // carpeta web/dist
@@ -56,9 +57,12 @@ type Servidor struct {
 	argon    chan struct{} // Argon2 usa 19 MiB por intento: se limita la concurrencia
 	senuelo  string
 
-	padMu  sync.Mutex
-	padron []etl.Usuario
-	padExp time.Time
+	padMu    sync.Mutex
+	padron   []etl.Usuario
+	padExp   time.Time // fresco hasta aquí
+	padViejo time.Time // se puede servir aunque Capella falle hasta aquí
+	padCarga chan struct{}
+	padErr   error
 }
 
 func Nuevo(repo Repo, cfg Config, log *slog.Logger) (*Servidor, error) {
@@ -174,8 +178,23 @@ func (r *registro) Write(b []byte) (int, error) {
 
 func (r *registro) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-func ip(r *http.Request) string {
-	h, _, err := net.SplitHostPort(r.RemoteAddr) // no se confía en X-Forwarded-For
+// ip devuelve la IP del cliente. Sin proxy se usa la conexión; detrás de un proxy, solo la entrada
+// que agregó el proxy de confianza (contando desde la derecha), porque el cliente controla las de la izquierda.
+func (s *Servidor) ip(r *http.Request) string {
+	if s.cfg.SaltosIP > 0 {
+		var todas []string
+		for _, v := range r.Header.Values("X-Forwarded-For") {
+			for _, x := range strings.Split(v, ",") {
+				todas = append(todas, strings.TrimSpace(x))
+			}
+		}
+		if i := len(todas) - s.cfg.SaltosIP; i >= 0 && i < len(todas) {
+			if a := net.ParseIP(todas[i]); a != nil {
+				return a.String()
+			}
+		}
+	}
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
@@ -213,13 +232,18 @@ func (s *Servidor) base(h http.Handler) http.Handler {
 					s.fallo(rw, r, 500, "interno", "Error interno", nil)
 				}
 			}
-			s.log.Info("http", "request_id", id, "metodo", r.Method, "ruta", r.URL.Path, "estado", rw.st, "ms", time.Since(ini).Milliseconds(), "ip", ip(r))
+			s.log.Info("http", "request_id", id, "metodo", r.Method, "ruta", r.URL.Path, "estado", rw.st, "ms", time.Since(ini).Milliseconds(), "ip", s.ip(r))
 		}()
+		if r.URL.Path == "/healthz" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			rw.Header().Set("Cache-Control", "no-store")
+			rw.WriteHeader(http.StatusOK) // solo dice que el proceso vive; no revela nada de la base
+			return
+		}
 		if !contiene(s.cfg.Hosts, r.Host) {
 			s.fallo(rw, r, 403, "host_no_permitido", "Host no permitido", nil)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, "/api/") && !s.limIP.permitir(ip(r)) {
+		if strings.HasPrefix(r.URL.Path, "/api/") && !s.limIP.permitir(s.ip(r)) {
 			s.limitado(rw, r)
 			return
 		}

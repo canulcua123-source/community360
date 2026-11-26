@@ -67,7 +67,7 @@ type credenciales struct {
 
 func (s *Servidor) autenticar(w http.ResponseWriter, r *http.Request) (capella.Cuenta, bool) {
 	var c credenciales
-	if !s.limLogin.permitir("ip:" + ip(r)) {
+	if !s.limLogin.permitir("ip:" + s.ip(r)) {
 		s.limitado(w, r)
 		return capella.Cuenta{}, false
 	}
@@ -105,7 +105,7 @@ func (s *Servidor) autenticar(w http.ResponseWriter, r *http.Request) (capella.C
 		s.log.Error("hash", "request_id", r.Context().Value(claveID), "error", err.Error())
 	}
 	if !ok || !existe {
-		s.log.Warn("login_fallido", "request_id", r.Context().Value(claveID), "ip", ip(r))
+		s.log.Warn("login_fallido", "request_id", r.Context().Value(claveID), "ip", s.ip(r))
 		s.fallo(w, r, 401, "credenciales", "Usuario o contraseña incorrectos", nil)
 		return a, false
 	}
@@ -163,19 +163,47 @@ func (s *Servidor) me(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- estadísticas
 
-// usuarios guarda el padrón 15 s: es de solo lectura y así una ráfaga no satura la base.
+// usuarios guarda el padrón 15 s. Una sola carga a la vez, ligada a su propio plazo y no a la petición:
+// si el navegador cancela, la carga sigue y la aprovecha la siguiente petición. Si Capella falla,
+// se sirven los últimos datos buenos hasta por 10 minutos.
 func (s *Servidor) usuarios(ctx context.Context) ([]etl.Usuario, error) {
 	s.padMu.Lock()
+	if s.padron != nil && time.Now().Before(s.padExp) {
+		us := s.padron
+		s.padMu.Unlock()
+		return us, nil
+	}
+	if s.padCarga == nil {
+		listo := make(chan struct{})
+		s.padCarga = listo
+		go func() {
+			c, fin := context.WithTimeout(context.Background(), 25*time.Second)
+			defer fin()
+			us, err := s.repo.Usuarios(c)
+			s.padMu.Lock()
+			if err == nil {
+				s.padron, s.padExp, s.padViejo = us, time.Now().Add(15*time.Second), time.Now().Add(10*time.Minute)
+			} else {
+				s.log.Error("padron", "error", err.Error())
+			}
+			s.padErr, s.padCarga = err, nil
+			s.padMu.Unlock()
+			close(listo)
+		}()
+	}
+	listo := s.padCarga
+	s.padMu.Unlock()
+	select {
+	case <-listo:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	s.padMu.Lock()
 	defer s.padMu.Unlock()
-	if time.Now().Before(s.padExp) {
+	if s.padErr == nil || (s.padron != nil && time.Now().Before(s.padViejo)) {
 		return s.padron, nil
 	}
-	us, err := s.repo.Usuarios(ctx)
-	if err != nil {
-		return nil, err
-	}
-	s.padron, s.padExp = us, time.Now().Add(15*time.Second)
-	return us, nil
+	return nil, s.padErr
 }
 
 func (s *Servidor) datos(w http.ResponseWriter, us []etl.Usuario, ini time.Time, v any) {

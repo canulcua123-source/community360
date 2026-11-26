@@ -1,0 +1,23 @@
+# Blueprint de Render: API en Go + dashboard en el mismo servicio (misma URL).
+services:
+  - type: web
+    runtime: docker
+    name: community360
+    plan: free
+    region: ohio              # el clúster de Capella está en AWS us-east-2 (Ohio)
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: CAPELLA_CONNSTR  # couchbases://...
+        sync: false
+      - key: CAPELLA_USUARIO
+        sync: false
+      - key: CAPELLA_PASSWORD
+        sync: false
+      - key: CAPELLA_BUCKET
+        value: community360
+      - key: CAPELLA_SCOPE
+        value: comunidad
+      - key: API_XFF_SALTOS   # entrada de X-Forwarded-For, desde la derecha, que agrega Render
+        value: "1"

@@ -51,3 +51,16 @@ Coloca `comunidad_virtual_interacciones_1000.csv` en `data/raw/` antes de la car
 3. En *Settings > Cluster Access* crear una credencial de base de datos con lectura y escritura sobre el bucket.
 4. En *Settings > Networking > Allowed IP Addresses* agregar tu IP actual.
 5. Copiar la cadena de *Connect* (`couchbases://...`) y la credencial en `.env`. El archivo `.env` no se sube a git.
+
+## Despliegue en Render
+
+La API en Go sirve también el dashboard, así que todo vive en una sola dirección: `https://<servicio>.onrender.com`.
+
+1. En Render: **New > Blueprint**, conecta este repositorio y acepta `render.yaml`.
+2. Escribe los secretos que pide: `CAPELLA_CONNSTR`, `CAPELLA_USUARIO` y `CAPELLA_PASSWORD`. Nunca van en el código.
+3. En el servicio, **Connect > Outbound**, copia los rangos de IP de salida y agrégalos en Capella, en **Allowed IP Addresses**.
+4. Abre `https://<servicio>.onrender.com/login`. Las cuentas son las mismas de `cuentas_acceso`.
+
+En Render la API activa sola el modo proxy: escucha en `$PORT`, usa cookies `__Host-` con `Secure`, envía HSTS y solo acepta el dominio
+de `RENDER_EXTERNAL_HOSTNAME` (agrega otros con `API_HOSTS`). El plan gratuito se suspende tras 15 minutos sin tráfico: la primera visita tarda
+cerca de un minuto y las sesiones abiertas se cierran.
