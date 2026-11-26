@@ -9,7 +9,7 @@ export function Table({headers,rows,title}) {
     <tbody>{rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j}>{v ?? '—'}</td>)}</tr>)}</tbody></table></div>
 }
 
-export function Card({title,n,resource:r,definition,headers,rows=[],children,wide=false,before}) {
+export function Card({title,n,resource:r,definition,headers,rows=[],children,wide=false,before,empty}) {
   const [info,setInfo]=useState(false), [tab,setTab]=useState(false)
   const id=useId()
   return <article className={'card'+(wide?' wide':'')} aria-labelledby={id}>
@@ -18,7 +18,7 @@ export function Card({title,n,resource:r,definition,headers,rows=[],children,wid
     {before}
     {r.phase==='loading' && <p role="status">Cargando datos…</p>}
     {r.phase==='error' && <p role="alert">No se pudo actualizar. <button onClick={r.retry}>Reintentar</button></p>}
-    {r.phase==='ready' && !rows.length && <p>Sin registros. <button onClick={r.retry}>Reintentar</button></p>}
+    {r.phase==='ready' && !rows.length && (empty ?? <p>Sin registros. <button onClick={r.retry}>Reintentar</button></p>)}
     {rows.length>0 && <div className={r.phase==='ready'?'':'stale'}>{children && !tab ? children : <Table title={title} headers={headers} rows={rows}/>}</div>}
   </article>
 }

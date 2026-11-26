@@ -34,13 +34,15 @@ export function useResource(path) {
   return {...state,retry}
 }
 
-export const initialStream = {version:null, events:[], connections:null, phase:'loading', link:'Conectando'}
+export const initialStream = {version:null, synced:null, events:[], connections:null, phase:'loading', link:'Conectando'}
 export function streamReducer(state, msg) {
   if (msg.type === 'link') return {...state, phase:msg.phase, link:msg.link, connections:null}
   if (msg.tipo === 'conexiones') return {...state,connections:msg.total}
   if (!['snapshot','interaccion.creada','interaccion.actualizada','interaccion.eliminada'].includes(msg.tipo) || !msg.indicadores || !Number.isFinite(msg.version) || (state.version !== null && msg.version < state.version)) return state
-  return {...state,phase:'ready',link:'En línea',version:msg.version,data:msg.indicadores,
-    events:[{tipo:msg.tipo,version:msg.version,ts:msg.ts,...msg.evento},...state.events].slice(0,100)}
+  const base={...state,phase:'ready',link:'En línea',version:msg.version,data:msg.indicadores,synced:msg.ts}
+  // La foto inicial no es un cambio: solo actualiza la hora de sincronización.
+  if (msg.tipo === 'snapshot') return base
+  return {...base,events:[{tipo:msg.tipo,ts:msg.ts,...msg.evento},...state.events].slice(0,100)}
 }
 
 export function useStream() {
@@ -55,7 +57,6 @@ export function useStream() {
       const url = new URL(base+'/ws',location.href)
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       socket = new WebSocket(url)
-      socket.onopen = () => socket.send(JSON.stringify({tipo:'snapshot'}))
       socket.onmessage = ({data}) => {
         try { const msg = JSON.parse(data); if (msg?.indicadores) failures = 0; if(msg) dispatch(msg) }
         catch { socket.close() }

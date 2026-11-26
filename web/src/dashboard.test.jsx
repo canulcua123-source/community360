@@ -37,10 +37,13 @@ describe('Instantáneas de WebSocket',()=>{
   })
   it('conserva cien mensajes y actualiza conexiones sin tocar el total',()=>{
     let state=initialStream
-    for(let i=0;i<103;i++) state=streamReducer(state,msg(i,i))
+    state=streamReducer(state,{...msg(0,0),ts:'2026-11-26T17:00:00Z'})
+    expect(state.events).toHaveLength(0)
+    expect(state.synced).toBe('2026-11-26T17:00:00Z')
+    for(let i=1;i<104;i++) state=streamReducer(state,{...msg(i,i),tipo:'interaccion.creada',evento:{id_interaccion:'I'+i}})
     expect(state.events).toHaveLength(100)
-    expect(state.events.at(-1).version).toBe(3)
-    expect(streamReducer(state,{tipo:'conexiones',total:2})).toMatchObject({connections:2,data:{total:102}})
+    expect(state.events.at(-1).id_interaccion).toBe('I4')
+    expect(streamReducer(state,{tipo:'conexiones',total:2})).toMatchObject({connections:2,data:{total:103}})
   })
 })
 it('presenta un error de login genérico y restablece el botón',async()=>{
@@ -59,7 +62,7 @@ it('presenta un error de login genérico y restablece el botón',async()=>{
   expect(success).not.toHaveBeenCalled()
 })
 
-it('solicita snapshot al reconectar y termina la sesión con 1008',async()=>{
+it('no duplica la foto inicial al conectar ni al reconectar y termina la sesión con 1008',async()=>{
   const {renderHook,act}=await import('@testing-library/react')
   const {useStream}=await import('./data')
   const sockets=[]
@@ -72,14 +75,12 @@ it('solicita snapshot al reconectar y termina la sesión con 1008',async()=>{
   vi.useFakeTimers()
   try {
     const {result}=renderHook(useStream)
-    act(()=>sockets[0].onopen())
-    expect(sockets[0].send).toHaveBeenCalledWith('{"tipo":"snapshot"}')
+    expect(sockets[0].send).not.toHaveBeenCalled() // el servidor ya envía la foto al conectar
     act(()=>sockets[0].onclose({code:1006}))
     expect(result.current.phase).toBe('error')
     act(()=>vi.advanceTimersByTime(1000))
     expect(sockets).toHaveLength(2)
-    act(()=>sockets[1].onopen())
-    expect(sockets[1].send).toHaveBeenCalledWith('{"tipo":"snapshot"}')
+    expect(sockets[1].send).not.toHaveBeenCalled()
     act(()=>sockets[1].onclose({code:1008}))
     act(()=>vi.advanceTimersByTime(60000))
     expect(ended).toHaveBeenCalledOnce()

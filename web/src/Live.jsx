@@ -1,6 +1,6 @@
 import React from 'react'
 import {Card,Overview,Plot,Heat,days} from './display'
-import {EventTag,Meters} from './ui'
+import {EventTag,Icon,Meters} from './ui'
 import {Label} from './icons'
 import {num,rate,span,statusLabels,when} from './data'
 
@@ -32,6 +32,8 @@ export default function Live({stream:r}) {
     {chart('serie','Serie diaria','Conteo por fecha local desde la primera hasta la última interacción, incluidos los días con cero.','line')}
     <Card title="Actividad por día y hora" resource={r} wide n={total} definition="Conteos por día de la semana y hora en UTC−6. Lunes corresponde a 0. Las 168 celdas suman el total." headers={['Día','Hora · UTC−6','Interacciones']} rows={heat.map(v=>[days[v.dia],v.hora,num(v.total)])}><Heat cells={heat}/></Card>
     <Card title="Últimas interacciones" resource={r} n={r.data?recent.length:null} wide definition="Hasta diez interacciones recientes de la instantánea del servidor." headers={['ID','Fecha y hora · UTC−6','Tipo','Plataforma','Tema','Sentimiento']} rows={recent.map(v=>[<code>{v.id_interaccion}</code>,when(v.fecha_hora),<Label id={v.tipo_interaccion}/>,<Label id={v.plataforma}/>,<Label id={v.tema}/>,num(v.sentimiento)])}/>
-    <Card title="Consola de eventos" resource={r} n={r.events.length} wide definition="Hasta cien mensajes con indicadores, en orden de recepción inverso. La versión identifica la instantánea del servidor." headers={['Hora · UTC−6','Evento','Versión','ID','Tipo','Plataforma','Tema','Sentimiento']} rows={r.events.map(v=>[when(v.ts),<EventTag tipo={v.tipo}/>,String(v.version),<code>{v.id_interaccion ?? '—'}</code>,<Label id={v.tipo_interaccion}/>,<Label id={v.plataforma}/>,<Label id={v.tema}/>,num(v.sentimiento)])}/>
+    <Card title="Consola de eventos" resource={r} n={r.events.length} wide definition="Altas, cambios y bajas de interacciones recibidas por WebSocket, de la más reciente a la más antigua. Guarda hasta cien. Cada evento llega después de que Capella confirmó la escritura, con los indicadores ya recalculados." headers={['Hora · UTC−6','Evento','ID','Tipo','Plataforma','Tema','Sentimiento']} rows={r.events.map(v=>[when(v.ts),<EventTag tipo={v.tipo}/>,<code>{v.id_interaccion}</code>,<Label id={v.tipo_interaccion}/>,<Label id={v.plataforma}/>,<Label id={v.tema}/>,num(v.sentimiento)])}
+      before={r.synced && <p className="synced"><Icon name="vivo"/>Conectado · última actualización: {when(r.synced)}</p>}
+      empty={<div className="empty"><Icon name="vivo"/><p><b>Sin cambios todavía.</b> Las altas, ediciones y bajas que hagas desde Postman aparecerán aquí al instante.</p></div>}/>
   </div></>
 }
